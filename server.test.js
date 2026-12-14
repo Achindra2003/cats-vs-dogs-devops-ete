@@ -16,9 +16,10 @@ test('page, voting, health and metrics', async (t) => {
 
   const vote = (choice) => fetch(`${base}/vote`, { method: 'POST', body: new URLSearchParams({ choice }) });
   assert.match(await (await vote('cats')).text(), /1 votes \(100%\)/);
+  assert.match(await (await fetch(`${base}/`)).text(), /Cats are leading/);
   assert.strictEqual((await vote('fish')).status, 400);
 
-  assert.match(await (await fetch(`${base}/metrics`)).text(), /catsdogs_http_requests_total\{code="200"\} 2/);
+  assert.match(await (await fetch(`${base}/metrics`)).text(), /catsdogs_http_requests_total\{code="200"\} 3/);
 
   const alert = { alerts: [{ status: 'firing', labels: { alertname: 'TestAlert' } }] };
   await fetch(`${base}/alerts`, { method: 'POST', body: JSON.stringify(alert) });
