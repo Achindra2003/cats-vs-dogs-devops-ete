@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+npm-debug.log
+Dockerfile
+docker-compose.yml
+k8s
+helm
+monitoring
+*.md
+.env
