@@ -1,0 +1,166 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: monitoring }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: monitoring-read }
+rules:
+  - apiGroups: [""]
+    resources: [pods, nodes, services, endpoints]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [nodes/proxy, nodes/metrics]
+    verbs: [get]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: monitoring-read }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: monitoring-read }
+subjects:
+  - { kind: ServiceAccount, name: monitoring, namespace: monitoring }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: prometheus }
+spec:
+  selector: { matchLabels: { app: prometheus } }
+  template:
+    metadata: { labels: { app: prometheus } }
+    spec:
+      serviceAccountName: monitoring
+      containers:
+        - name: prometheus
+          image: quay.io/prometheus/prometheus:v3.16.0
+          ports: [{ containerPort: 9090 }]
+          resources: { limits: { memory: 512Mi } }
+          volumeMounts: [{ name: config, mountPath: /etc/prometheus }]
+      volumes: [{ name: config, configMap: { name: prometheus-config } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: prometheus }
+spec:
+  type: NodePort
+  selector: { app: prometheus }
+  ports: [{ port: 9090, nodePort: 30090 }]   # http://localhost:19090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: alertmanager }
+spec:
+  selector: { matchLabels: { app: alertmanager } }
+  template:
+    metadata: { labels: { app: alertmanager } }
+    spec:
+      containers:
+        - name: alertmanager
+          image: quay.io/prometheus/alertmanager:v0.35.1
+          ports: [{ containerPort: 9093 }]
+          resources: { limits: { memory: 128Mi } }
+          volumeMounts: [{ name: config, mountPath: /etc/alertmanager }]
+      volumes: [{ name: config, configMap: { name: alertmanager-config } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: alertmanager }
+spec:
+  type: NodePort
+  selector: { app: alertmanager }
+  ports: [{ port: 9093, nodePort: 30093 }]   # http://localhost:19093
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: grafana }
+spec:
+  selector: { matchLabels: { app: grafana } }
+  template:
+    metadata: { labels: { app: grafana } }
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.3.0
+          ports: [{ containerPort: 3000 }]
+          env:
+            - { name: GF_AUTH_ANONYMOUS_ENABLED, value: "true" }   # read-only viewing without login
+            - { name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /var/lib/grafana/dashboards/dashboard.json }
+          resources: { limits: { memory: 384Mi } }
+          volumeMounts:
+            - { name: datasource, mountPath: /etc/grafana/provisioning/datasources }
+            - { name: providers, mountPath: /etc/grafana/provisioning/dashboards }
+            - { name: dashboard, mountPath: /var/lib/grafana/dashboards }
+      volumes:
+        - { name: datasource, configMap: { name: grafana-datasource } }
+        - { name: providers, configMap: { name: grafana-providers } }
+        - { name: dashboard, configMap: { name: grafana-dashboard } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: grafana }
+spec:
+  type: NodePort
+  selector: { app: grafana }
+  ports: [{ port: 3000, nodePort: 30300 }]   # http://localhost:3001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: kube-state-metrics }
+spec:
+  selector: { matchLabels: { app: kube-state-metrics } }
+  template:
+    metadata: { labels: { app: kube-state-metrics } }
+    spec:
+      serviceAccountName: monitoring
+      containers:
+        - name: kube-state-metrics
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.15.0
+          args: ["--resources=pods,deployments"]
+          ports: [{ containerPort: 8080 }]
+          resources: { limits: { memory: 128Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: kube-state-metrics }
+spec:
+  selector: { app: kube-state-metrics }
+  ports: [{ port: 8080 }]
+---
+# Notification receiver: a separate copy of the app, so it stays up when the app fails
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: alert-sink }
+spec:
+  selector: { matchLabels: { app: alert-sink } }
+  template:
+    metadata: { labels: { app: alert-sink } }
+    spec:
+      containers:
+        - name: sink
+          image: achindra03/cats-vs-dogs:1.1.0
+          ports: [{ containerPort: 3000 }]
+          resources: { limits: { memory: 128Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: alert-sink }
+spec:
+  selector: { app: alert-sink }
+  ports: [{ port: 3000 }]
+---
+# Steady traffic, so the request-rate panel has data
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: loadgen }
+spec:
+  selector: { matchLabels: { app: loadgen } }
+  template:
+    metadata: { labels: { app: loadgen } }
+    spec:
+      containers:
+        - name: loadgen
+          image: achindra03/cats-vs-dogs:1.1.0
+          command: ["node", "-e", "setInterval(() => fetch('http://cats-vs-dogs.default.svc').catch(() => {}), 200)"]
+          resources: { limits: { memory: 96Mi } }

@@ -1,0 +1,18 @@
+# kubectl apply -k monitoring
+namespace: monitoring
+resources:
+  - namespace.yaml
+  - monitoring.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: prometheus-config
+    files: [prometheus.yml, alert.rules.yml]
+  - name: alertmanager-config
+    files: [alertmanager.yml]
+  - name: grafana-datasource
+    files: [datasource.yml]
+  - name: grafana-providers
+    files: [dashboards.yml]
+  - name: grafana-dashboard
+    files: [dashboard.json]

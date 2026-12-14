@@ -1,0 +1,23 @@
+groups:
+  - name: cats-vs-dogs
+    rules:
+      - alert: CatsVsDogsDown
+        expr: kube_deployment_status_replicas_available{namespace="default", deployment="cats-vs-dogs"} == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: Cats vs Dogs is unavailable (no ready Pods)
+
+      - alert: CatsVsDogsHighCPU
+        expr: sum by (pod) (rate(container_cpu_usage_seconds_total{namespace="default", pod=~"cats-vs-dogs-.*", container="web"}[1m])) > 0.2
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: A Pod is using more than 80% of its CPU limit
+
+      - alert: CatsVsDogsHighMemory
+        expr: sum by (pod) (container_memory_working_set_bytes{namespace="default", pod=~"cats-vs-dogs-.*", container="web"}) > 100 * 1024 * 1024
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: A Pod is using more than 100 MiB of its 128 MiB limit
