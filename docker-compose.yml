@@ -1,0 +1,42 @@
+# Node.js app + MongoDB. The database sits on an internal network and keeps its data in a named volume.
+name: catsdogs
+
+services:
+  app:
+    build: .
+    image: achindra03/cats-vs-dogs:1.0.0
+    ports: ["8097:3000"]
+    environment:
+      MONGO_HOST: mongo
+      DB_USER: catsdogs
+      DB_PASSWORD: ${DB_PASSWORD:-SamplePass123}
+      APP_ENV: compose
+    networks: [frontend, backend]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: catsdogs
+      MONGO_INITDB_ROOT_PASSWORD: ${DB_PASSWORD:-SamplePass123}
+    volumes:
+      - mongo-data:/data/db
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+networks:
+  frontend: {}
+  backend:
+    internal: true
+
+volumes:
+  mongo-data: {}
