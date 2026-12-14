@@ -1,0 +1,29 @@
+# Scheduled data cleanup: delete any record that is not a valid team, then report the tally
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: votes-cleanup
+spec:
+  schedule: "*/1 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 4
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: cleanup
+              image: mongo:7
+              envFrom:
+                - secretRef: { name: app-secret }
+              command: ["sh", "-c"]
+              args:
+                - |
+                  mongosh "mongodb://$DB_USER:$DB_PASSWORD@mongo:27017/catsdogs?authSource=admin" --quiet --eval '
+                    const r = db.votes.deleteMany({_id: {$nin: ["cats", "dogs"]}});
+                    print(new Date().toISOString() + " cleanup removed " + r.deletedCount + " invalid records");
+                    printjson(db.votes.find().toArray());
+                  '

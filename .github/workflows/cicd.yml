@@ -1,0 +1,66 @@
+name: CI-CD
+
+# Every push to main is tested, built, published and deployed
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: achindra03/cats-vs-dogs:1.2.${{ github.run_number }}
+  VERSION: 1.2.${{ github.run_number }}
+
+jobs:
+  test:
+    name: 1. Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build check
+        run: npm run build
+      - name: Unit tests
+        run: npm test
+
+  # The next jobs run on a self-hosted runner: it has Docker, the registry login and the cluster
+  build:
+    name: 2. Build image
+    needs: test
+    runs-on: [self-hosted, ete]
+    defaults: { run: { shell: powershell } }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build Docker image
+        run: docker build --build-arg VERSION=$env:VERSION -t $env:IMAGE .
+
+  publish:
+    name: 3. Push to Docker Hub
+    needs: build
+    runs-on: [self-hosted, ete]
+    defaults: { run: { shell: powershell } }
+    steps:
+      - name: Push image
+        run: docker push $env:IMAGE
+
+  deploy:
+    name: 4. Deploy to Kubernetes
+    needs: publish
+    runs-on: [self-hosted, ete]
+    defaults: { run: { shell: powershell } }
+    steps:
+      - name: Rolling update
+        run: kubectl --context kind-labtest set image deployment/cats-vs-dogs web=$env:IMAGE
+      - name: Record change cause
+        run: kubectl --context kind-labtest annotate deployment/cats-vs-dogs kubernetes.io/change-cause="pipeline $env:VERSION" --overwrite
+      - name: Wait for rollout
+        run: kubectl --context kind-labtest rollout status deployment/cats-vs-dogs --timeout=180s
+      - name: Show deployment
+        run: kubectl --context kind-labtest get deployment cats-vs-dogs -o wide
+      - name: Verify the application serves the new version
+        run: curl.exe -s --retry 5 --retry-all-errors http://localhost:8095 | findstr /c:"Version: $env:VERSION"

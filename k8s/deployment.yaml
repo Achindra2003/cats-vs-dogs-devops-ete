@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cats-vs-dogs
+  labels: { app: cats-vs-dogs }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: cats-vs-dogs }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # no downtime during an update
+  template:
+    metadata:
+      labels: { app: cats-vs-dogs }
+    spec:
+      containers:
+        - name: web
+          image: achindra03/cats-vs-dogs:1.0.0
+          ports:
+            - containerPort: 3000
+          # Both are optional: the app runs without them and stores votes in memory
+          envFrom:
+            - configMapRef: { name: app-config, optional: true }
+            - secretRef: { name: app-secret, optional: true }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 250m, memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 3000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 3000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10

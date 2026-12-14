@@ -1,0 +1,14 @@
+replicaCount: 2
+image:
+  repository: achindra03/cats-vs-dogs
+  tag: "1.1.0"
+config:
+  greeting: Cats vs Dogs from Helm
+  appEnv: helm
+  mongoHost: mongo
+existingSecret: app-secret   # database credential, created outside the chart
+service:
+  nodePort: 30081
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { cpu: 250m, memory: 128Mi }

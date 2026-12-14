@@ -1,0 +1,9 @@
+# Non-sensitive settings, injected into the app as environment variables
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  APP_ENV: production
+  GREETING: Cats vs Dogs on Kubernetes
+  MONGO_HOST: mongo

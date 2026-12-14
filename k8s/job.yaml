@@ -1,0 +1,23 @@
+# One-time task: create the cats and dogs counters in MongoDB (existing votes are kept)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-votes
+spec:
+  backoffLimit: 4
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: seed
+          image: mongo:7
+          envFrom:
+            - secretRef: { name: app-secret }
+          command: ["sh", "-c"]
+          args:
+            - |
+              mongosh "mongodb://$DB_USER:$DB_PASSWORD@mongo:27017/catsdogs?authSource=admin" --quiet --eval '
+                for (const id of ["cats", "dogs"]) db.votes.updateOne({_id: id}, {$setOnInsert: {count: 0}}, {upsert: true});
+                print("Seed complete");
+                printjson(db.votes.find().toArray());
+              '
