@@ -1,0 +1,38 @@
+# Availability probe: calls the Service for 60 seconds, a new connection each time, and counts failures
+apiVersion: v1
+kind: Pod
+metadata: { name: probe }
+spec:
+  restartPolicy: Never
+  containers:
+    - name: probe
+      image: achindra03/cats-vs-dogs:1.1.0
+      command: ["node", "-e"]
+      args:
+        - |
+          const http = require('http');
+          let ok = 0, failed = 0;
+          const pods = new Set();
+          const end = Date.now() + 60000;
+          function next() {
+            if (Date.now() > end) {
+              console.log(`requests=${ok + failed} ok=${ok} FAILED=${failed}`);
+              console.log(`answered by ${pods.size} different Pods`);
+              return;
+            }
+            setTimeout(call, 100);
+          }
+          function call() {
+            const req = http.get('http://cats-vs-dogs', { agent: false, timeout: 3000 }, (r) => {
+              let body = '';
+              r.on('data', (d) => { body += d; });
+              r.on('end', () => {
+                r.statusCode === 200 ? ok++ : failed++;
+                const served = body.match(/Served by: ([a-z0-9-]+)/);
+                if (served) pods.add(served[1]);
+                next();
+              });
+            }).on('error', (e) => { failed++; console.log('error', e.message); next(); });
+            req.on('timeout', () => req.destroy(new Error('timeout')));
+          }
+          call();

@@ -26,6 +26,10 @@ spec:
           resources:
             requests: { cpu: 50m, memory: 64Mi }
             limits: { cpu: 250m, memory: 128Mi }
+          # keep serving for 5 s while the Service removes this Pod, so no request is dropped
+          lifecycle:
+            preStop:
+              exec: { command: ["sleep", "5"] }
           readinessProbe:
             httpGet: { path: /healthz, port: 3000 }
             periodSeconds: 5

@@ -1,0 +1,9 @@
+# Keep a stopping Pod serving for 5 s, until the Service has stopped sending it new requests
+spec:
+  template:
+    spec:
+      containers:
+        - name: web
+          lifecycle:
+            preStop:
+              exec: { command: ["sleep", "5"] }

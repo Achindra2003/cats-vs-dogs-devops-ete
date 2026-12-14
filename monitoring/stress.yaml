@@ -1,0 +1,24 @@
+# Load test: many concurrent page requests, to push the app past its CPU alert threshold.
+# Apply to start, delete to stop.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: stress, namespace: monitoring }
+spec:
+  selector: { matchLabels: { app: stress } }
+  template:
+    metadata: { labels: { app: stress } }
+    spec:
+      containers:
+        - name: stress
+          image: achindra03/cats-vs-dogs:1.1.0
+          command: ["node", "-e"]
+          args:
+            - |
+              const http = require('http');
+              const agent = new http.Agent({ keepAlive: false });
+              function go() {
+                http.get('http://cats-vs-dogs.default.svc', { agent, timeout: 5000 }, (r) => { r.resume(); r.on('end', go); })
+                  .on('error', () => setTimeout(go, 100));
+              }
+              for (let i = 0; i < 60; i++) go();
+          resources: { limits: { cpu: "1", memory: 128Mi } }

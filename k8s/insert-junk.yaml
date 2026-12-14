@@ -1,0 +1,21 @@
+# Test data for the cleanup CronJob: a record that is not a valid team
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: insert-junk
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: insert
+          image: mongo:7
+          envFrom:
+            - secretRef: { name: app-secret }
+          command: ["sh", "-c"]
+          args:
+            - |
+              mongosh "mongodb://$DB_USER:$DB_PASSWORD@mongo:27017/catsdogs?authSource=admin" --quiet --eval '
+                db.votes.insertOne({_id: "fish", count: 99});
+                printjson(db.votes.find().toArray());
+              '
