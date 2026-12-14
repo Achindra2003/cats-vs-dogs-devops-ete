@@ -67,7 +67,7 @@ function page(votes, database) {
 <button name="choice" value="${choice}">Vote ${label}</button></form>`;
   };
   const password = process.env.DB_PASSWORD ? `loaded (${process.env.DB_PASSWORD.length} characters)` : 'not set';
-  const leader = votes.cats === votes.dogs ? 'It is a tie' : votes.cats > votes.dogs ? 'Cats are leading' : 'Dogs are leading';
+  const leader = votes.cats === votes.dogs ? 'It is a tie' : votes.cats < votes.dogs ? 'Cats are leading' : 'Dogs are leading';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Cats vs Dogs</title>
 <style>
