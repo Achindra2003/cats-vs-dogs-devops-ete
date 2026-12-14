@@ -63,4 +63,5 @@ jobs:
       - name: Show deployment
         run: kubectl --context kind-labtest get deployment cats-vs-dogs -o wide
       - name: Verify the application serves the new version
-        run: curl.exe -s --retry 5 --retry-all-errors http://localhost:8095 | findstr /c:"Version: $env:VERSION"
+        run: |
+          curl.exe -s --retry 5 --retry-all-errors http://localhost:8095 | findstr /c:"Version: $env:VERSION"
