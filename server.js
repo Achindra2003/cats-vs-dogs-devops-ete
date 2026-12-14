@@ -67,6 +67,7 @@ function page(votes, database) {
 <button name="choice" value="${choice}">Vote ${label}</button></form>`;
   };
   const password = process.env.DB_PASSWORD ? `loaded (${process.env.DB_PASSWORD.length} characters)` : 'not set';
+  const leader = votes.cats === votes.dogs ? 'It is a tie' : votes.cats > votes.dogs ? 'Cats are leading' : 'Dogs are leading';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Cats vs Dogs</title>
 <style>
@@ -80,7 +81,7 @@ button{border:0;border-radius:8px;padding:12px 28px;font-size:16px;font-weight:7
 footer{margin-top:24px;color:#9aa3bd;font-size:14px;line-height:1.7}
 </style></head><body>
 <h1>${esc(process.env.GREETING || 'Cats vs Dogs')}</h1>
-<p>Which team are you on? Total votes: ${total}</p>
+<p>Which team are you on? Total votes: ${total} | ${leader}</p>
 <main>${card('cats', '&#128049;', 'Cats')}${card('dogs', '&#128054;', 'Dogs')}</main>
 <footer>Version: ${esc(VERSION)} | Environment: ${esc(process.env.APP_ENV || 'local')} | Served by: ${esc(os.hostname())}<br>
 Database: ${database} | DB password: ${password}</footer>
